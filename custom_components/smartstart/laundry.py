@@ -310,6 +310,11 @@ class LaundryManager:
                 continue
             scheduler.add_listener(self._make_device_listener(slug))
             self._subscribed_schedulers.add(slug)
+            # The device may have changed state (e.g. a cycle ended across an
+            # HA restart) before we could listen; catch up now rather than
+            # waiting for the next transition, which may never come.
+            if self._run is not None:
+                self._hass.async_create_task(self._reconcile_device(slug))
         if self._coordinator_unsub is None:
             coordinator = self.washer_coordinator()
             if coordinator is not None:
