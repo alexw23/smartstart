@@ -1179,3 +1179,31 @@ class TestInUseOvernight:
         assert snap["order"]["order"][0] == "Big"
         linen = next(s for s in snap["steps"] if s["load"] == "Linen Sheets")
         assert datetime.fromisoformat(linen["planned_start"]) >= _local(7, 0, 1)
+
+
+# ── Subscriptions ─────────────────────────────────────────────────────────────
+
+class TestSubscriptions:
+    def test_resubscribes_after_appliance_entry_reload(self, laundry_env):
+        """Saving an appliance's options reloads its entry and builds a new
+        scheduler. The laundry pair must attach to the new one, or a step's
+        finish is never heard and the next step never fires (28 Nov 2026)."""
+        m = laundry_env["manager"]
+        hass = laundry_env["hass"]
+        old = laundry_env["washer_store"]["scheduler"]
+        m._ensure_subscriptions()
+        assert old.add_listener.call_count == 1
+
+        m._ensure_subscriptions()  # same scheduler: no duplicate listener
+        assert old.add_listener.call_count == 1
+
+        new_store = _mock_device_store(laundry_env["washer_status"])
+        new_store["coordinator"] = MagicMock()
+        new_store["coordinator"].async_add_listener = MagicMock(return_value=MagicMock())
+        hass.data[DOMAIN]["washer_entry"] = new_store
+        old_unsub = laundry_env["coordinator"].async_add_listener.return_value
+
+        m._ensure_subscriptions()
+        assert new_store["scheduler"].add_listener.call_count == 1
+        assert new_store["coordinator"].async_add_listener.call_count == 1
+        old_unsub.assert_called_once()

@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from itertools import permutations
 from datetime import datetime, time, timedelta, timezone
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import logging
 import uuid
 
@@ -239,8 +239,12 @@ class LaundryManager:
         self._continue_opt: Optional[Dict] = None
 
         self._listeners: List[Callable[[], None]] = []
-        self._subscribed_schedulers: set = set()
+        # slug → the scheduler object we attached to. A device entry reload
+        # builds a new scheduler (and coordinator), so we compare identity,
+        # not just the slug, or we'd keep listening to the discarded one.
+        self._subscribed_schedulers: Dict[str, Any] = {}
         self._coordinator_unsub: Optional[Callable] = None
+        self._subscribed_coordinator: Any = None
         self._resched_inflight = False
         self._unloaded = False
 
@@ -297,30 +301,33 @@ class LaundryManager:
         if self._coordinator_unsub:
             self._coordinator_unsub()
             self._coordinator_unsub = None
+        self._subscribed_coordinator = None
 
     def _ensure_subscriptions(self) -> None:
         """Attach to the paired devices' schedulers/coordinator once their
         entries are loaded. Retried from the minute tick — load order between
-        the laundry entry and the appliance entries is not guaranteed."""
+        the laundry entry and the appliance entries is not guaranteed, and an
+        appliance entry can reload (options saved) after we attached, which
+        replaces its scheduler and coordinator with new objects."""
         for slug in (self._washer_slug, self._dryer_slug):
-            if slug in self._subscribed_schedulers:
-                continue
             scheduler = self._resolve(slug)[0].get("scheduler")
-            if scheduler is None:
+            if scheduler is None or self._subscribed_schedulers.get(slug) is scheduler:
                 continue
             scheduler.add_listener(self._make_device_listener(slug))
-            self._subscribed_schedulers.add(slug)
+            self._subscribed_schedulers[slug] = scheduler
             # The device may have changed state (e.g. a cycle ended across an
             # HA restart) before we could listen; catch up now rather than
             # waiting for the next transition, which may never come.
             if self._run is not None:
                 self._hass.async_create_task(self._reconcile_device(slug))
-        if self._coordinator_unsub is None:
-            coordinator = self.washer_coordinator()
-            if coordinator is not None:
-                self._coordinator_unsub = coordinator.async_add_listener(
-                    self._on_rates_update
-                )
+        coordinator = self.washer_coordinator()
+        if coordinator is not None and coordinator is not self._subscribed_coordinator:
+            if self._coordinator_unsub:
+                self._coordinator_unsub()
+            self._coordinator_unsub = coordinator.async_add_listener(
+                self._on_rates_update
+            )
+            self._subscribed_coordinator = coordinator
 
     def _make_device_listener(self, slug: str) -> Callable[[str], None]:
         @callback
