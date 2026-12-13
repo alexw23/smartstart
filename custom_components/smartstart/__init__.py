@@ -206,6 +206,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # 30 minutes after HA starts for the entities to appear in the state machine.
     if isinstance(provider, OctopusEntityProvider):
         watch = [provider_cfg["current_day_entity"], provider_cfg["next_day_entity"]]
+        # Booking an Octoplus free session (Happy Hour) updates this entity.
+        watch += provider.free_session_entities()
 
         # The two Octopus entities update milliseconds apart at publication.
         # Refreshing on the first event reads the second entity mid-update,
