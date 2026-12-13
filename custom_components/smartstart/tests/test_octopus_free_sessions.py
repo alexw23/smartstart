@@ -49,7 +49,8 @@ async def test_provider_reads_session_entity():
     sess_eid = "event.octopus_energy_a_1234_octoplus_power_up_events"
     events = [
         {"start": now - timedelta(days=400), "end": now - timedelta(days=400, hours=-1)},  # old
-        {"start": now + timedelta(hours=1), "end": now + timedelta(hours=2)},
+        {"start": now + timedelta(hours=1), "end": now + timedelta(hours=2), "code": None},
+        {"start": now + timedelta(hours=3), "end": now + timedelta(hours=4), "code": "25"},  # public session
     ]
 
     def get(eid):

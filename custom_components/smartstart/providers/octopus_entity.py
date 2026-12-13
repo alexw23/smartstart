@@ -84,6 +84,12 @@ class OctopusEntityProvider(RateProvider):
                 continue
             found = True
             for ev in events:
+                # Public free electricity sessions carry a code and are only
+                # free above your baseline; joined Happy Hours have none.
+                # (Joined Power Ups also have none: the integration doesn't
+                # expose the event type yet, see BottlecapDave #1887.)
+                if ev.get("code"):
+                    continue
                 try:
                     sessions.append((_to_dt(ev["start"]), _to_dt(ev["end"])))
                 except (KeyError, ValueError, TypeError):
