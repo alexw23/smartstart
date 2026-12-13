@@ -87,8 +87,10 @@ from .laundry_plan import (
     MACHINE_WASH,
     PlanStep,
     build_composite_profile,
+    changeover_instruction as _changeover_instruction,
     derive_offsets,
     max_wet_wait,
+    step_label as _step_label,
     unblocked_steps,
     validate_plan,
 )
@@ -2359,20 +2361,22 @@ class LaundryManager:
         active = [st in (_STEP_FIRED, _STEP_RUNNING) for st in states]
         if status == LAUNDRY_STATE_AWAITING:
             ready = unblocked_steps(steps, done, active)
-            names = ", ".join(
-                steps[i].name for i in ready if steps[i].confirm_before
+            todo = "; ".join(
+                _changeover_instruction(steps, i)
+                for i in ready if steps[i].confirm_before
             )
-            running = [steps[i].name for i, st in enumerate(states) if st == _STEP_RUNNING]
+            running = [_step_label(steps[i]) for i, st in enumerate(states) if st == _STEP_RUNNING]
             also = f" ({', '.join(running)} still running)" if running else ""
-            return f"Changeover — load {names}, then press Continue{also}"
+            return f"Changeover — {todo}, then press Continue{also}"
         now = _utcnow()
         waiting = [
-            (steps[i].name, at) for i, st in enumerate(states)
+            (i, at) for i, st in enumerate(states)
             if st == _STEP_FIRED and (at := _from_iso((self._run.get("start_at") or [None] * len(steps))[i])) and at > now
         ]
-        running = [steps[i].name for i, a in enumerate(active) if a and steps[i].name not in {n for n, _ in waiting}]
+        waiting_idx = {i for i, _ in waiting}
+        running = [_step_label(steps[i]) for i, a in enumerate(active) if a and i not in waiting_idx]
         if waiting and not running:
-            return f"Loaded — {', '.join(n for n, _ in waiting)} starts at {dt_util.as_local(min(a for _, a in waiting)):%H:%M}"
+            return f"Loaded — {', '.join(_step_label(steps[i]) for i, _ in waiting)} starts at {dt_util.as_local(min(a for _, a in waiting)):%H:%M}"
         if running:
             return f"Running: {', '.join(running)}"
         return "Waiting"

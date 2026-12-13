@@ -10,9 +10,11 @@ from custom_components.smartstart.laundry_plan import (
     MACHINE_WASH,
     PlanStep,
     build_composite_profile,
+    changeover_instruction,
     derive_offsets,
     plan_total_duration,
     plan_total_kwh,
+    step_label,
     unblocked_steps,
     validate_plan,
 )
@@ -303,3 +305,34 @@ class TestBlackoutSplitting:
         steps = [W(60), D(120)]
         offsets = derive_offsets(steps, 10, clear_of=_clear((100, 160)))
         assert max_wet_wait(steps, offsets) == pytest.approx(100.0)  # washed at 60, dry at 160
+
+
+# ── Wording ─────────────────────────────────────────────────────────────────
+
+def _flow_step(machine, name, load):
+    return PlanStep(machine, "k", name, 60, 1.0, True, load=load)
+
+
+def test_changeover_names_the_load_and_the_move():
+    steps = [
+        _flow_step(MACHINE_WASH, "All In One '59 20°C", "Dark Clothes"),
+        _flow_step(MACHINE_DRY, "Eco (Cotton+) - Cupboard", "Dark Clothes"),
+        _flow_step(MACHINE_WASH, "Linen Sheets", "Linen Bed Sheets"),
+    ]
+    assert changeover_instruction(steps, 1) == (
+        "move the Dark Clothes from the washer to the dryer on Eco (Cotton+) - Cupboard"
+    )
+    assert changeover_instruction(steps, 2) == (
+        "put the Linen Bed Sheets in the washer on Linen Sheets"
+    )
+    assert step_label(steps[1]) == "Dark Clothes in the dryer"
+
+
+def test_changeover_manual_rows_fall_back_to_cycle():
+    steps = [
+        _flow_step(MACHINE_WASH, "Cottons", "Cottons"),
+        _flow_step(MACHINE_DRY, "Eco", "Cottons → Eco"),
+    ]
+    assert changeover_instruction(steps, 0) == "Cottons in the washer"
+    assert changeover_instruction(steps, 1) == "Eco in the dryer"
+    assert step_label(steps[1]) == "Eco"

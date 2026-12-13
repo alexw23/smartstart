@@ -242,3 +242,47 @@ def unblocked_steps(
         if not blocked:
             ready.append(i)
     return ready
+
+
+# ── Wording ─────────────────────────────────────────────────────────────────
+
+_MACHINE_NOUN = {MACHINE_WASH: "washer", MACHINE_DRY: "dryer"}
+
+
+def _load_name(step: PlanStep) -> Optional[str]:
+    """The Load a step belongs to, when it says more than the cycle does: a
+    flow's name ("Dark Clothes"). A manual Wash/Dry row's label is just the
+    cycle again, and a grouped manual load ("A → B") is a list of cycles."""
+    load = (step.load or "").strip()
+    if not load or load == step.name or " → " in load:
+        return None
+    return load
+
+
+def step_label(step: PlanStep) -> str:
+    """Short "what's in which machine" for status text:
+    "Dark Clothes in the dryer", or the cycle name for a manual row."""
+    load = _load_name(step)
+    if load is None:
+        return step.name
+    return f"{load} in the {_MACHINE_NOUN.get(step.machine, step.machine)}"
+
+
+def changeover_instruction(steps: List[PlanStep], i: int) -> str:
+    """What to physically do for step i at a changeover, e.g. "move the Dark
+    Clothes from the washer to the dryer on Eco (Cotton+) - Cupboard" or
+    "put the Linen Bed Sheets in the washer on Linen Sheets"."""
+    step = steps[i]
+    machine = _MACHINE_NOUN.get(step.machine, step.machine)
+    load = _load_name(step)
+    if load is None:
+        return f"{step.name} in the {machine}"
+    prev = next(
+        (steps[j] for j in range(i - 1, -1, -1) if steps[j].load == step.load),
+        None,
+    )
+    if prev is None:
+        return f"put the {load} in the {machine} on {step.name}"
+    if prev.machine == MACHINE_WASH and step.machine == MACHINE_DRY:
+        return f"move the {load} from the washer to the dryer on {step.name}"
+    return f"the {load} in the {machine} on {step.name}"
