@@ -46,7 +46,7 @@ async def test_provider_reads_session_entity():
          "value_inc_vat": 0.29}
         for i in range(8)
     ]
-    sess_eid = "event.octopus_energy_a_1234_octoplus_free_electricity_session_events"
+    sess_eid = "event.octopus_energy_a_1234_octoplus_power_up_events"
     events = [
         {"start": now - timedelta(days=400), "end": now - timedelta(days=400, hours=-1)},  # old
         {"start": now + timedelta(hours=1), "end": now + timedelta(hours=2)},

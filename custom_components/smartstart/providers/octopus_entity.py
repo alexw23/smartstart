@@ -12,9 +12,9 @@ _LOGGER = logging.getLogger(__name__)
 _CACHE_VERSION = 1
 
 # The Octopus integration reports booked Octoplus free-electricity sessions
-# ("Happy Hours", Power-ups) on their own event entity and never folds them
+# ("Happy Hours", Power-ups) on the power up events entity and never folds them
 # into the tariff's `rates` attribute, so they're overlaid here at 0p.
-FREE_SESSION_SUFFIX = "_octoplus_free_electricity_session_events"
+FREE_SESSION_SUFFIX = "_octoplus_power_up_events"
 
 
 def _to_dt(raw) -> datetime:
